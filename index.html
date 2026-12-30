@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADIN Sorting Race Lab — why one sorting method is faster, counted honestly</title>
+<meta name="description" content="Free offline sorting lab: race bubble, selection, insertion, shell, merge, quick, heap and counting sort on the same seeded data, count comparisons, swaps and writes exactly, and watch how the work grows from n=10 to n=5000.">
+<style>
+  :root{--bg:#0b0d10;--card:#14171c;--card2:#0f1216;--line:#2a2f37;--ink:#eef1f5;--muted:#a7b0bc;
+    --accent:#3fd0c9;--amber:#f5b84c;--green:#4cc38a;--red:#ef6f6f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+  header{padding:28px 0 8px}
+  .brand{color:var(--accent);font-weight:700;letter-spacing:.14em;font-size:13px}
+  h1{font-size:clamp(28px,5vw,42px);margin:6px 0 8px;line-height:1.15}
+  .sub{color:var(--muted);max-width:840px;font-size:17px}
+  nav{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+  nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--card);padding:7px 13px;border-radius:999px;font-size:14px}
+  nav a:hover{border-color:var(--accent)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin:22px 0}
+  h2{margin:0 0 6px;font-size:23px} h3{margin:18px 0 6px;font-size:17px}
+  .plain{color:var(--muted);max-width:900px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+  input,select,textarea{width:100%;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
+  textarea{min-height:64px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .answer{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;overflow-wrap:anywhere}
+  .big{font-size:clamp(18px,3vw,24px);font-weight:750;line-height:1.35}
+  .warn{border-left:4px solid var(--amber);padding:8px 14px;background:rgba(245,184,76,.08);border-radius:0 10px 10px 0;margin-top:12px;color:#f3d9a4}
+  .good{border-left:4px solid var(--green);padding:8px 14px;background:rgba(76,195,138,.08);border-radius:0 10px 10px 0;margin-top:12px;color:#bfe9d2}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .scroll{overflow-x:auto}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px;align-items:center}
+  button{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:15px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#04211f;font-weight:700}
+  .racers{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0}
+  .racers label{display:flex;gap:7px;align-items:center;font-size:15px;color:var(--ink);margin:0;cursor:pointer}
+  .racers input{width:auto}
+  .race-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}
+  .racer{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .racer h3{margin:0 0 2px;font-size:16px}
+  .racer .counts{color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums;min-height:42px}
+  .bars{display:flex;align-items:flex-end;gap:1px;height:120px;margin-top:8px;border-bottom:1px solid var(--line)}
+  .bar{flex:1 1 0;min-width:1px;border-radius:2px 2px 0 0}
+  .bar.hot{outline:2px solid #fff;outline-offset:-1px}
+  .done{color:var(--green);font-weight:700}
+  .swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+  .learn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}
+  .learn-card{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .learn-card h3{margin:0 0 6px;font-size:16px;color:var(--accent)}
+  .learn-card p{margin:0;color:var(--muted);font-size:15px}
+  .quiz-q{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+  .quiz-q p{margin:0 0 10px;font-weight:650}
+  .quiz-opts{display:flex;flex-wrap:wrap;gap:8px}
+  .quiz-opts button.right{background:var(--green);border-color:var(--green);color:#06251a;font-weight:700}
+  .quiz-opts button.wrong{background:var(--red);border-color:var(--red);color:#2b0a0a;font-weight:700}
+  .why{color:var(--muted);margin-top:10px;font-size:15px}
+  footer{color:var(--muted);text-align:center;padding:26px 0 6px;font-size:14px}
+  code{background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px}
+  svg{width:100%;height:auto;display:block}
+  @media(max-width:640px){section{padding:16px} th,td{padding:7px 6px;font-size:14px} .bars{height:90px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">ADIN · COMPUTER SCIENCE IN SIMPLE WORDS</div>
+  <h1>Sorting Race Lab</h1>
+  <p class="sub">Sorting animations are pretty, but they hide the real question: <b>why</b> is one
+  method faster, and when does the “fast” one lose? Here every method races on the <b>exact same
+  data</b>, and the page counts the real work — every comparison, every swap, every write. No
+  stopwatch tricks. The winner is the one that does the least work.</p>
+  <div class="warn"><b>Honest counting.</b> The winner below is decided by <b>counted operations,
+  not seconds</b>. Real speed also depends on the computer’s cache, the programming language and
+  the data itself. The animation slows every racer down so your eyes can follow — it is a teaching
+  tool, not a benchmark.</div>
+  <nav>
+    <a href="#race">The race</a><a href="#growth">Growth lab</a><a href="#algorithms">The 8 methods</a>
+    <a href="#lowerbound">Why n·log n is a floor</a><a href="#learn">Learn</a><a href="#quiz">Quiz</a>
+  </nav>
+</header>
+
+<section id="race">
+  <h2>1 · The race — same data, counted work</h2>
+  <p class="plain">Pick a shape of data, a size and a seed. The seed is a recipe number: the same
+  seed always makes the same list, so you can repeat any race exactly. Choose <b>2 to 4 racers</b>.
+  Every racer gets an identical copy of the list. Press play: each tick, every unfinished racer
+  does the same number of steps, so the one doing less work finishes first. The race is capped at
+  <b>n = 120</b> because every step is recorded for the animation — bigger lists live in the
+  growth lab below, where only counting happens.</p>
+  <div class="grid">
+    <div><label for="in-shape">Shape of the data</label>
+      <select id="in-shape">
+        <option value="random" selected>Random</option>
+        <option value="nearly-sorted">Nearly sorted</option>
+        <option value="reversed">Reversed</option>
+        <option value="sorted">Already sorted</option>
+        <option value="few-unique">Few unique values</option>
+        <option value="sawtooth">Sawtooth</option>
+        <option value="organ-pipe">Organ pipe (up, then down)</option>
+      </select></div>
+    <div><label for="in-n">List size n (race cap 120)</label>
+      <select id="in-n">
+        <option value="12">12</option><option value="24">24</option>
+        <option value="40" selected>40</option><option value="60">60</option>
+        <option value="90">90</option><option value="120">120</option>
+      </select></div>
+    <div><label for="in-seed">Seed (same seed = same list)</label>
+      <input id="in-seed" type="number" step="1" value="42"></div>
+    <div><label for="in-speed">Steps per tick</label>
+      <select id="in-speed">
+        <option value="1">1 (slow, watch closely)</option>
+        <option value="5" selected>5</option><option value="20">20</option>
+        <option value="100">100 (fast)</option>
+      </select></div>
+  </div>
+  <p class="plain" id="shape-note"></p>
+  <div class="racers" id="racer-picker" role="group" aria-label="Choose 2 to 4 racers">
+    <label><input type="checkbox" id="racer-bubble" checked> Bubble</label>
+    <label><input type="checkbox" id="racer-selection"> Selection</label>
+    <label><input type="checkbox" id="racer-insertion" checked> Insertion</label>
+    <label><input type="checkbox" id="racer-shell"> Shell</label>
+    <label><input type="checkbox" id="racer-merge" checked> Merge</label>
+    <label><input type="checkbox" id="racer-quick" checked> Quick</label>
+    <label><input type="checkbox" id="racer-heap"> Heap</label>
+    <label><input type="checkbox" id="racer-counting"> Counting</label>
+  </div>
+  <div class="btns">
+    <button id="btn-play" type="button" class="primary">▶ Play</button>
+    <button id="btn-step" type="button">Step once</button>
+    <button id="btn-restart" type="button">Restart race</button>
+    <button id="btn-newdata" type="button">New data (seed + 1)</button>
+  </div>
+  <div id="race-message"></div>
+  <div class="race-grid" id="race-grid"></div>
+  <div class="answer" id="count-answer"></div>
+  <h3>Or race your own numbers</h3>
+  <p class="plain">Type numbers separated by spaces or commas — up to 120 of them. Decimals and
+  negative numbers are welcome. Counting sort is the picky one: it only accepts whole numbers in a
+  small range, and it will say so plainly if yours do not fit.</p>
+  <label for="in-custom">Your numbers</label>
+  <textarea id="in-custom" placeholder="e.g. 9, 3, 7, 3, -2, 8, 5"></textarea>
+  <div class="btns"><button id="btn-custom" type="button">Race my numbers</button></div>
+  <div id="custom-message"></div>
+</section>
+
+<section id="growth">
+  <h2>2 · Growth lab — how the work explodes with size</h2>
+  <p class="plain">A race at n = 40 can lie. The real difference shows when the list grows. This
+  lab counts operations (no animation) for n = 10, 50, 100, 500, 1,000 and 5,000 on one shape of
+  data, for all eight methods, next to two reference rulers: <b>n·log<sub>2</sub>(n)</b> and
+  <b>n²</b>. At n = 5,000 the slow methods do over twelve million comparisons — counting that in
+  your browser takes a moment, which is itself the lesson.</p>
+  <div class="grid">
+    <div><label for="growth-shape">Shape of the data</label>
+      <select id="growth-shape">
+        <option value="random" selected>Random</option>
+        <option value="nearly-sorted">Nearly sorted</option>
+        <option value="reversed">Reversed</option>
+        <option value="sorted">Already sorted</option>
+        <option value="few-unique">Few unique values</option>
+        <option value="sawtooth">Sawtooth</option>
+        <option value="organ-pipe">Organ pipe (up, then down)</option>
+      </select></div>
+    <div><label for="growth-seed">Seed</label><input id="growth-seed" type="number" step="1" value="42"></div>
+    <div><label for="growth-log">Chart scale</label>
+      <select id="growth-log">
+        <option value="log" selected>Log scale (see small and big together)</option>
+        <option value="linear">Linear scale (feel the explosion)</option>
+      </select></div>
+  </div>
+  <div class="btns"><button id="btn-growth" type="button" class="primary">Run the growth lab</button></div>
+  <div class="answer" id="growth-answer">Press the button. Counting up to n = 5,000 for eight methods can take a second or two.</div>
+</section>
+
+<section id="algorithms">
+  <h2>3 · The eight methods, honestly compared</h2>
+  <p class="plain">Big-O is a growth promise: how the work grows when n grows, ignoring small
+  constants. “Stable” means equal values keep their original order — important when you sort
+  people by age and do not want to shuffle people of the same age. Every claim in this table
+  matches the exact code running on this page, and the tests check the stable ones with tagged
+  duplicates.</p>
+  <div class="answer" id="algo-answer"></div>
+</section>
+
+<section id="lowerbound">
+  <h2>4 · Why no comparison sort can beat n·log<sub>2</sub>(n)</h2>
+  <p class="plain">A list of n different values can start in n! (n factorial) possible orders.
+  Each comparison answers one yes/no question, so it can at best cut the possibilities in half.
+  To separate n! orders you need at least log<sub>2</sub>(n!) comparisons — that is a floor no
+  cleverness can break, as long as the method only compares values. Counting sort is not magic
+  and does not break the floor: it never compares. Instead it uses the values themselves as
+  addresses, which only works for whole numbers in a small range, and it pays with extra memory.</p>
+  <div class="grid">
+    <div><label for="lb-n">List size n</label>
+      <select id="lb-n">
+        <option value="5">5</option><option value="8">8</option>
+        <option value="10" selected>10</option><option value="12">12</option>
+        <option value="15">15</option>
+      </select></div>
+  </div>
+  <div class="answer" id="lb-answer"></div>
+</section>
+
+<section id="learn">
+  <h2>5 · Learn it in eight cards</h2>
+  <div class="learn-grid" id="learn-grid"></div>
+</section>
+
+<section id="quiz">
+  <h2>6 · Quiz: can you predict the winner now?</h2>
+  <p class="plain">Eight questions. Every answer is computed by the same counting code as the race
+  above — no memorised trivia.</p>
+  <div id="quiz-score"></div>
+  <div id="quiz-box"></div>
+</section>
+
+<section id="limits">
+  <h2>Honest limits</h2>
+  <p class="plain">Counts here are <b>operations on this data</b>, not seconds. Real speed also
+  depends on cache, language, compiler and the exact data; a method with more operations can
+  sometimes win in real time, and the animation slows everyone down for your eyes. Quick sort here
+  uses a median-of-three pivot with Lomuto partitioning, so lists with very many equal values can
+  still push it toward its O(n²) worst case. Shell sort uses halving gaps. Counting sort accepts
+  whole numbers only, with a value range of at most 20,000, because it builds one counter per
+  possible value. This page is for learning how sorting work grows — for real programs, use your
+  language’s built-in sort, which is heavily optimised.</p>
+</section>
+
+<footer>Built by ADIN — adin-company.netlify.app<br>
+Education only. Operations are counted, not timed; the animation is slowed for learning.</footer>
+</div>
+<script>
+"use strict";
+// CORE-START
+/* Pure sorting-lab logic. No DOM in here: the tests extract this block and
+   check exact operation counts against hand-computed values.
+
+   Counting rules (the same everywhere on the page):
+   - comparison: one check of two values (or a value against a key/pivot).
+   - swap: two positions exchange values. Swapping a position with itself
+     is never done and never counted.
+   - write: one position is overwritten by a value that is not a swap:
+     insertion/shell shifts (plus putting the key back, only if it moved),
+     merge placements into the helper array and back (2 per element per
+     level), counting-sort placements into the output (exactly n).
+   - total operations = comparisons + swaps + writes. The race winner is
+     the smallest total. That is counted work, not seconds. */
+
+var MAX_RACE_N = 120;          /* animation records every step */
+var MAX_CUSTOM = 120;          /* custom lists join the same race */
+var MAX_STEPS = 30000;         /* recorded-step safety cap */
+var COUNTING_RANGE_LIMIT = 20000; /* one counter per possible value */
+
+function mulberry32(seed){
+  var a = (seed >>> 0) || 1;
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+var SHAPES = [
+  {id:"random",        label:"Random",            note:"Values from 1 to 100, no pattern. The everyday case."},
+  {id:"nearly-sorted", label:"Nearly sorted",     note:"Almost in order, with a few neighbours swapped. Watch insertion sort shine."},
+  {id:"reversed",      label:"Reversed",          note:"Biggest first, smallest last. The worst day for bubble and insertion."},
+  {id:"sorted",        label:"Already sorted",    note:"Nothing to do — but some methods still check everything, every time."},
+  {id:"few-unique",    label:"Few unique values", note:"Only five different values, repeated. Many equals can hurt quick sort."},
+  {id:"sawtooth",      label:"Sawtooth",          note:"10, 20, 30 … 100, then 10 again. Repeating ramps."},
+  {id:"organ-pipe",    label:"Organ pipe",        note:"Rises to a peak in the middle, then falls. A classic awkward shape."}
+];
+function shapeById(id){
+  for(var i=0;i<SHAPES.length;i++) if(SHAPES[i].id===id) return SHAPES[i];
+  return null;
+}
+
+/* Deterministic data. Same shape + n + seed always gives the same list. */
+function makeArray(shape, n, seed){
+  n = Math.floor(n);
+  if(!(n > 0)) return [];
+  var rng = mulberry32(seed), a = [], i;
+  if(shape === "random"){
+    for(i=0;i<n;i++) a.push(1 + Math.floor(rng()*100));
+  } else if(shape === "sorted" || shape === "nearly-sorted"){
+    for(i=0;i<n;i++) a.push(i+1);
+    if(shape === "nearly-sorted" && n > 1){
+      var swaps = Math.max(1, Math.round(n/10));
+      for(i=0;i<swaps;i++){
+        var j = Math.floor(rng()*(n-1)), t = a[j]; a[j] = a[j+1]; a[j+1] = t;
+      }
+    }
+  } else if(shape === "reversed"){
+    for(i=0;i<n;i++) a.push(n-i);
+  } else if(shape === "few-unique"){
+    var vals = [10,30,50,70,90];
+    for(i=0;i<n;i++) a.push(vals[Math.floor(rng()*vals.length)]);
+  } else if(shape === "sawtooth"){
+    for(i=0;i<n;i++) a.push(((i % 10) + 1) * 10);
+  } else if(shape === "organ-pipe"){
+    if(n === 1) a.push(50);
+    else for(i=0;i<n;i++){
+      var d = Math.abs(i - (n-1)/2) / ((n-1)/2);
+      a.push(5 + Math.round(95 * (1 - d)));
+    }
+  } else {
+    return null;
+  }
+  return a;
+}
+
+var ALGORITHMS = [
+  {id:"bubble", name:"Bubble sort", color:"#f27ea9",
+   best:"O(n)", average:"O(n²)", worst:"O(n²)", memory:"O(1)", stable:true,
+   how:"Walk through the list swapping neighbours that are in the wrong order. Big values bubble to the end. A pass with no swaps means it is sorted, so it stops early.",
+   wins:"Tiny lists, and lists that are already sorted (one checking pass).",
+   loses:"Almost everything else: reversed or random data makes it compare and swap about n²/2 times."},
+  {id:"selection", name:"Selection sort", color:"#f5b84c",
+   best:"O(n²)", average:"O(n²)", worst:"O(n²)", memory:"O(1)", stable:false,
+   how:"Find the smallest value, swap it to the front. Find the next smallest, swap it next. It always scans the whole remaining list, even if the list is already sorted.",
+   wins:"When swaps are very expensive but comparisons are cheap: it swaps at most n−1 times.",
+   loses:"Sorted or nearly sorted data — it cannot notice, so it still does n(n−1)/2 comparisons."},
+  {id:"insertion", name:"Insertion sort", color:"#4cc38a",
+   best:"O(n)", average:"O(n²)", worst:"O(n²)", memory:"O(1)", stable:true,
+   how:"Take the next value and slide it left past bigger values until it fits, like sorting cards in your hand. Equal values are never jumped over, so it is stable.",
+   wins:"Nearly sorted data and small lists. Real library sorts use it for small pieces.",
+   loses:"Reversed data: every value slides all the way to the front."},
+  {id:"shell", name:"Shell sort", color:"#5aa9e6",
+   best:"O(n log n)", average:"about O(n^1.5), depends on gaps", worst:"O(n²) with halving gaps", memory:"O(1)", stable:false,
+   how:"Insertion sort, but first comparing values far apart (gap = n/2, then n/4, … halving gaps here), so values travel long distances early. The last pass is plain insertion on nearly sorted data.",
+   wins:"Medium lists with little memory: much faster than plain insertion, no extra array.",
+   loses:"Very large lists, where merge/quick/heap pull away; equal values can change order."},
+  {id:"merge", name:"Merge sort", color:"#b18cff",
+   best:"O(n log n)", average:"O(n log n)", worst:"O(n log n)", memory:"O(n)", stable:true,
+   how:"Split the list in half, sort each half, then merge two sorted halves by always taking the smaller front value (the left one on a tie, which keeps it stable). Placements into the helper array and back are counted as writes here.",
+   wins:"Guaranteed fast growth on every shape, and stable. Great for linked lists and huge files.",
+   loses:"It needs a second array of size n, and on tiny or nearly sorted lists simpler methods do less."},
+  {id:"quick", name:"Quick sort", color:"#3fd0c9",
+   best:"O(n log n)", average:"O(n log n)", worst:"O(n²)", memory:"O(log n) average stack, O(n) worst", stable:false,
+   how:"Pick a pivot — here the median of the first, middle and last values — move everything smaller-or-equal to its left (Lomuto partitioning), then sort both sides. Median-of-three saves it on sorted and reversed data.",
+   wins:"Random data in practice: few writes, no extra array, very fast constants.",
+   loses:"Many equal values: equals all pile to one side and the split becomes lopsided, toward O(n²)."},
+  {id:"heap", name:"Heap sort", color:"#f59e5c",
+   best:"O(n log n)", average:"O(n log n)", worst:"O(n log n)", memory:"O(1)", stable:false,
+   how:"Arrange the list as a heap (every parent bigger than its children), then repeatedly take the biggest value from the top and repair the heap. All-equal data can finish in O(n) here because repairs stop at once.",
+   wins:"Guaranteed O(n log n) with no extra array — no bad shapes, no bad luck.",
+   loses:"It jumps around memory, so real computers (cache) often prefer quick/merge; not stable."},
+  {id:"counting", name:"Counting sort", color:"#e8eefb",
+   best:"O(n + range)", average:"O(n + range)", worst:"O(n + range)", memory:"O(n + range)", stable:true,
+   how:"No comparisons at all. Count how many times each value appears, work out where each value belongs, then place values into the output in order (exactly n writes). Negatives are handled with an offset.",
+   wins:"Whole numbers in a small range — ages, scores, grades. Then it beats every comparison sort.",
+   loses:"Decimals, or a huge range (one counter per possible value; this page caps the range at 20,000)."}
+];
+function algoById(id){
+  for(var i=0;i<ALGORITHMS.length;i++) if(ALGORITHMS[i].id===id) return ALGORITHMS[i];
+  return null;
+}
+
+function valOf(x){ return (x !== null && typeof x === "object") ? x.v : x; }
+
+/* Run one algorithm on a copy of input. Input items are numbers, or tagged
+   objects {v, tag} for stability checks. opts.recordSteps records animation
+   events {kind, i, j, value, comparisons, swaps, writes} where the counts
+   are the running totals after that event. */
+function runAlgorithm(id, input, opts){
+  opts = opts || {};
+  var record = !!opts.recordSteps;
+  var a = input.slice(), n = a.length;
+  var val = valOf; /* local alias: this runs millions of times */
+  var comparisons = 0, swaps = 0, writes = 0, steps = [], truncated = false;
+  function emit(kind, i, j, value){
+    if(!record) return;
+    if(steps.length >= MAX_STEPS){ truncated = true; return; }
+    steps.push({kind:kind, i:i, j:(j===undefined?-1:j),
+      value:(value===undefined?null:value),
+      comparisons:comparisons, swaps:swaps, writes:writes});
+  }
+  function swap(i, j){
+    if(i === j) return;
+    var t = a[i]; a[i] = a[j]; a[j] = t; swaps++; if(record) emit("swap", i, j);
+  }
+  function result(ok, error){
+    return {id:id, ok:ok, error:error||null, sorted:ok?a:null,
+      comparisons:comparisons, swaps:swaps, writes:writes,
+      total:comparisons+swaps+writes, steps:steps, stepsTruncated:truncated};
+  }
+
+  if(id === "bubble"){
+    for(var end=n-1; end>0; end--){
+      var swapped = false;
+      for(var i=0;i<end;i++){
+        comparisons++; if(record) emit("compare", i, i+1);
+        if(val(a[i]) > val(a[i+1])){ swap(i, i+1); swapped = true; }
+      }
+      if(!swapped) break; /* early exit: a clean pass means sorted */
+    }
+  } else if(id === "selection"){
+    for(var s=0;s<n-1;s++){
+      var min = s;
+      for(var j=s+1;j<n;j++){
+        comparisons++; if(record) emit("compare", j, min);
+        if(val(a[j]) < val(a[min])) min = j;
+      }
+      swap(s, min);
+    }
+  } else if(id === "insertion" || id === "shell"){
+    var gaps = [];
+    if(id === "insertion") gaps = [1];
+    else { for(var g=Math.floor(n/2); g>=1; g=Math.floor(g/2)) gaps.push(g); if(!gaps.length) gaps=[1]; }
+    for(var gi=0; gi<gaps.length; gi++){
+      var gap = gaps[gi];
+      for(var i2=gap;i2<n;i2++){
+        var key = a[i2], j2 = i2 - gap;
+        while(j2 >= 0){
+          comparisons++; if(record) emit("compare", j2, i2);
+          if(val(a[j2]) > val(key)){
+            a[j2+gap] = a[j2]; writes++; if(record) emit("write", j2+gap, j2, val(a[j2]));
+            j2 -= gap;
+          } else break;
+        }
+        if(j2 + gap !== i2){
+          a[j2+gap] = key; writes++; if(record) emit("write", j2+gap, i2, val(key));
+        }
+      }
+    }
+  } else if(id === "merge"){
+    var aux = new Array(n);
+    (function sort(lo, hi){ /* sorts a[lo..hi) */
+      if(hi - lo < 2) return;
+      var mid = lo + Math.floor((hi-lo)/2);
+      sort(lo, mid); sort(mid, hi);
+      var i3 = lo, j3 = mid, k = lo;
+      while(i3 < mid && j3 < hi){
+        comparisons++; if(record) emit("compare", i3, j3);
+        if(val(a[i3]) <= val(a[j3])) aux[k++] = a[i3++];
+        else aux[k++] = a[j3++];
+        writes++; /* placement into the helper array */
+      }
+      while(i3 < mid){ aux[k++] = a[i3++]; writes++; }
+      while(j3 < hi){ aux[k++] = a[j3++]; writes++; }
+      for(var m=lo;m<hi;m++){
+        a[m] = aux[m]; writes++; if(record) emit("write", m, -1, val(a[m]));
+      }
+    })(0, n);
+  } else if(id === "quick"){
+    function partition(lo, hi){ /* Lomuto, median-of-three pivot */
+      if(hi - lo >= 2){
+        var mid = lo + Math.floor((hi-lo)/2);
+        comparisons++; if(record) emit("compare", lo, mid);
+        if(val(a[mid]) < val(a[lo])) swap(lo, mid);
+        comparisons++; if(record) emit("compare", mid, hi);
+        if(val(a[hi]) < val(a[mid])) swap(mid, hi);
+        comparisons++; if(record) emit("compare", lo, mid);
+        if(val(a[mid]) < val(a[lo])) swap(lo, mid);
+        swap(mid, hi); /* median becomes the pivot at the end */
+      }
+      var pivot = val(a[hi]), i4 = lo - 1;
+      for(var j4=lo;j4<hi;j4++){
+        comparisons++; if(record) emit("compare", j4, hi);
+        if(val(a[j4]) <= pivot){ i4++; swap(i4, j4); }
+      }
+      swap(i4+1, hi);
+      return i4 + 1;
+    }
+    (function qsort(lo, hi){
+      while(lo < hi){
+        var p = partition(lo, hi);
+        /* recurse into the smaller side only: stack stays O(log n) */
+        if(p - lo < hi - p){ qsort(lo, p-1); lo = p + 1; }
+        else { qsort(p+1, hi); hi = p - 1; }
+      }
+    })(0, n-1);
+  } else if(id === "heap"){
+    function siftDown(start, end){ /* heap in a[0..end] */
+      var root = start;
+      for(;;){
+        var child = 2*root + 1;
+        if(child > end) break;
+        if(child + 1 <= end){
+          comparisons++; if(record) emit("compare", child, child+1);
+          if(val(a[child]) < val(a[child+1])) child++;
+        }
+        comparisons++; if(record) emit("compare", root, child);
+        if(val(a[root]) < val(a[child])){ swap(root, child); root = child; }
+        else break;
+      }
+    }
+    for(var h=Math.floor(n/2)-1; h>=0; h--) siftDown(h, n-1);
+    for(var e=n-1; e>0; e--){ swap(0, e); siftDown(0, e-1); }
+  } else if(id === "counting"){
+    var src = input.slice();
+    if(n === 0) return result(true);
+    var min = Infinity, max = -Infinity;
+    for(var c=0;c<n;c++){
+      var v = val(src[c]);
+      if(typeof v !== "number" || !isFinite(v) || Math.floor(v) !== v)
+        return result(false, "Counting sort needs whole numbers. " + v + " is not a whole number, so it cannot race on this data.");
+      if(v < min) min = v;
+      if(v > max) max = v;
+    }
+    var range = max - min + 1;
+    if(range > COUNTING_RANGE_LIMIT)
+      return result(false, "Counting sort needs one counter per possible value. This data spans " +
+        range.toLocaleString("en-US") + " values, over this page's limit of " +
+        COUNTING_RANGE_LIMIT.toLocaleString("en-US") + ", so it cannot race on this data.");
+    var pos = new Array(range).fill(0);
+    for(c=0;c<n;c++) pos[val(src[c]) - min]++;
+    var sum = 0;
+    for(c=0;c<range;c++){ var t2 = pos[c]; pos[c] = sum; sum += t2; }
+    var out = new Array(n);
+    for(c=0;c<n;c++){ /* in-order placement keeps equal values in order: stable */
+      var at = pos[val(src[c]) - min]++;
+      out[at] = src[c]; a[at] = src[c]; writes++;
+      if(record) emit("write", at, c, val(src[c]));
+    }
+    a = out;
+  } else {
+    return result(false, "Unknown algorithm: " + id);
+  }
+  if(record) emit("done", -1, -1);
+  return result(true);
+}
+
+/* Prepare a race: identical copy for every racer, recorded steps, winner by
+   smallest total operations (ties share the win). Racers that cannot run on
+   this data (counting sort) are kept with their error and cannot win. */
+function prepareRace(input, ids){
+  var racers = ids.map(function(id){
+    var r = runAlgorithm(id, input, {recordSteps:true});
+    r.name = algoById(id) ? algoById(id).name : id;
+    r.color = algoById(id) ? algoById(id).color : "#ffffff";
+    return r;
+  });
+  var best = null;
+  racers.forEach(function(r){ if(r.ok && (best === null || r.total < best)) best = r.total; });
+  var winners = racers.filter(function(r){ return r.ok && r.total === best; })
+                      .map(function(r){ return r.id; });
+  return {input:input.slice(), racers:racers, winners:winners, bestTotal:best};
+}
+
+/* Count-only growth table: operations vs n, with reference rulers. */
+var GROWTH_SIZES = [10, 50, 100, 500, 1000, 5000];
+function growthTable(shape, seed, sizes){
+  sizes = sizes || GROWTH_SIZES;
+  return sizes.map(function(n){
+    var data = makeArray(shape, n, seed), results = {};
+    ALGORITHMS.forEach(function(algo){
+      var r = runAlgorithm(algo.id, data);
+      results[algo.id] = {ok:r.ok, error:r.error, comparisons:r.comparisons,
+        swaps:r.swaps, writes:r.writes, total:r.total};
+    });
+    return {n:n, results:results,
+      nLogN: n > 1 ? Math.round(n * Math.log2(n)) : 0, n2: n*n};
+  });
+}
+
+/* Custom input: spaces, commas or semicolons between numbers. */
+function parseCustom(text){
+  if(typeof text !== "string" || text.trim() === "")
+    return {ok:false, error:"Type some numbers first, like: 9, 3, 7, 3, 8, 5", values:null};
+  var tokens = text.trim().split(/[\s,;]+/).filter(function(t){ return t !== ""; });
+  if(tokens.length > MAX_CUSTOM)
+    return {ok:false, error:"That is " + tokens.length + " numbers. The race records every step, so it is capped at " + MAX_CUSTOM + " numbers. Please use fewer.", values:null};
+  var values = [];
+  for(var i=0;i<tokens.length;i++){
+    if(!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(tokens[i]))
+      return {ok:false, error:"“" + tokens[i] + "” is not a number. Use only numbers separated by spaces or commas.", values:null};
+    var v = Number(tokens[i]);
+    if(!isFinite(v) || Math.abs(v) > 1e9)
+      return {ok:false, error:"“" + tokens[i] + "” is too big for this lab. Keep numbers within ±1,000,000,000.", values:null};
+    values.push(v);
+  }
+  if(values.length < 2)
+    return {ok:false, error:"Give at least 2 numbers — one number is already sorted.", values:null};
+  return {ok:true, error:null, values:values};
+}
+
+/* The comparison floor: n! orders, each comparison halves the possibilities. */
+function factorial(n){ var f = 1; for(var i=2;i<=n;i++) f *= i; return f; }
+function lowerBound(n){
+  var log2fact = 0;
+  for(var i=2;i<=n;i++) log2fact += Math.log2(i);
+  return {n:n, orders:factorial(n), minComparisons:Math.ceil(log2fact)};
+}
+/* Known worst-case merge-sort comparisons: n·ceil(log2 n) − 2^ceil(log2 n) + 1. */
+function mergeWorstComparisons(n){
+  if(n < 2) return 0;
+  var k = Math.ceil(Math.log2(n));
+  return n*k - Math.pow(2,k) + 1;
+}
+
+function fmtInt(x){
+  if(typeof x !== "number" || !isFinite(x)) return "—";
+  return Math.round(x).toLocaleString("en-US");
+}
+
+var LEARN_CARDS = [
+  ["Count work, not seconds", "A stopwatch mixes the method with the computer. Counting comparisons, swaps and writes shows the method itself. That is why this page crowns the winner by counted operations — and says so honestly."],
+  ["Same data, fair race", "A method can look brilliant on easy data and terrible on hard data. A fair race gives every method an identical copy of the same list, which is what the seed guarantees here."],
+  ["The shape changes the winner", "Nearly sorted data makes insertion sort almost free. Reversed data destroys it. Many equal values can cripple quick sort. There is no single fastest sort — there is a fastest sort for this data."],
+  ["n² means double n, quadruple work", "Bubble, selection and insertion grow like n². Double the list and the work grows about four times. At n = 5,000 that is over twelve million comparisons."],
+  ["n·log n grows gently", "Merge, quick and heap grow like n·log₂(n). Double the list and the work a little more than doubles. That small-looking difference is the whole game at large n."],
+  ["Stable means equals keep their order", "Sort students by grade: a stable sort keeps same-grade students in their earlier order. Bubble, insertion, merge and counting here are stable; selection, shell, quick and heap are not."],
+  ["Counting sort trades memory for speed", "Counting sort never compares. It uses each value as an address in a counter array, so it needs whole numbers in a small range and pays with extra memory. No magic — a trade."],
+  ["n·log₂(n) is a floor, not a target", "n values can start in n! orders, and each comparison can at best halve the possibilities, so any comparison sort needs at least log₂(n!) comparisons. Nobody can beat that floor by comparing."]
+];
+
+function shuffledOptions(rng, correct, distractors){
+  var seen = {}, opts = [correct];
+  seen[correct] = true;
+  distractors.forEach(function(d){ if(!seen[d]){ seen[d] = true; opts.push(d); } });
+  for(var i=opts.length-1;i>0;i--){
+    var j = Math.floor(rng()*(i+1)), t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+  }
+  return {options:opts, answer:opts.indexOf(correct)};
+}
+function makeQuiz(seed){
+  var rng = mulberry32(seed);
+  function pick(lo, hi){ return lo + Math.floor(rng()*(hi-lo+1)); }
+  var qs = [], n, correct, so;
+
+  n = pick(6, 12); correct = fmtInt(n*(n-1)/2);
+  so = shuffledOptions(rng, correct, [fmtInt(n*n), fmtInt(n*(n-1)), fmtInt((n-1)*(n-1))]);
+  qs.push({kind:"bubble-reversed", data:{n:n},
+    q:"Bubble sort (with early exit) on a reversed list of " + n + " values makes how many comparisons?",
+    options:so.options, answer:so.answer,
+    why:"Every pair is in the wrong order, so every comparison swaps and no early exit happens: n(n−1)/2 = " + correct + "."});
+
+  n = pick(7, 15); correct = fmtInt(n*(n-1)/2);
+  so = shuffledOptions(rng, correct, [fmtInt(n*(n+1)/2), fmtInt((n-1)*(n-1)), fmtInt(2*n)]);
+  qs.push({kind:"selection", data:{n:n},
+    q:"Selection sort on any list of " + n + " values — sorted, reversed or random — makes how many comparisons?",
+    options:so.options, answer:so.answer,
+    why:"It always scans the whole remaining list to find the smallest: (n−1)+(n−2)+…+1 = n(n−1)/2 = " + correct + ", whatever the shape."});
+
+  n = pick(8, 20); correct = fmtInt(n-1);
+  so = shuffledOptions(rng, correct, [fmtInt(n), fmtInt(n*(n-1)/2), "0"]);
+  qs.push({kind:"insertion-sorted", data:{n:n},
+    q:"Insertion sort on an already sorted list of " + n + " values makes how many comparisons?",
+    options:so.options, answer:so.answer,
+    why:"Each new value is compared once with its left neighbour, fits at once, and nothing shifts: n−1 = " + correct + " comparisons, 0 writes."});
+
+  var stable = ["Bubble sort","Insertion sort","Merge sort","Counting sort"];
+  correct = stable[pick(0, 3)];
+  so = shuffledOptions(rng, correct, ["Selection sort","Quick sort","Heap sort"]);
+  qs.push({kind:"stable", data:{correct:correct},
+    q:"Which of these methods is stable in this lab — equal values always keep their original order?",
+    options:so.options, answer:so.answer,
+    why:correct + " never jumps an equal value over another. Selection, quick and heap can all reorder equals."});
+
+  correct = "Whole numbers in a small range";
+  so = shuffledOptions(rng, correct,
+    ["Any numbers, even decimals far apart","Only already sorted numbers","Only negative numbers"]);
+  qs.push({kind:"counting-condition", data:{},
+    q:"Counting sort can race only when the data is…",
+    options:so.options, answer:so.answer,
+    why:"It uses each value as an address in a counter array, so values must be whole numbers and the range must be small (this page caps it at 20,000). Negatives are fine, with an offset."});
+
+  correct = "About 4 times";
+  so = shuffledOptions(rng, correct, ["About 2 times","About 8 times","About the same"]);
+  qs.push({kind:"growth-double", data:{},
+    q:"A method whose work grows like n²: you double the list size. The work grows by…",
+    options:so.options, answer:so.answer,
+    why:"(2n)² = 4n². Doubling n quadruples n² work — that is why bubble sort collapses at large n."});
+
+  n = pick(8, 12);
+  var lb = lowerBound(n); correct = fmtInt(lb.minComparisons);
+  so = shuffledOptions(rng, correct,
+    [fmtInt(lb.minComparisons-4), fmtInt(lb.minComparisons+6), fmtInt(n*(n-1)/2)]);
+  qs.push({kind:"lower-bound", data:{n:n},
+    q:"A list of " + n + " different values can start in " + fmtInt(lb.orders) +
+      " orders. Any sorting method that only compares values needs at least how many comparisons in the worst case?",
+    options:so.options, answer:so.answer,
+    why:"Each comparison can at best halve the possibilities, so you need at least log₂(" +
+      fmtInt(lb.orders) + ") rounded up = " + correct + " comparisons. No comparison sort can beat that floor."});
+
+  var rev = makeArray("reversed", 32, 1);
+  var bubbleTotal = runAlgorithm("bubble", rev).total;
+  var mergeTotal = runAlgorithm("merge", rev).total;
+  correct = "Merge sort — " + fmtInt(mergeTotal) + " operations";
+  so = shuffledOptions(rng, correct, [
+    "Bubble sort — " + fmtInt(bubbleTotal) + " operations",
+    "Merge sort — " + fmtInt(bubbleTotal) + " operations",
+    "They are equal — " + fmtInt(mergeTotal) + " operations"]);
+  qs.push({kind:"race-reversed-32", data:{n:32, bubbleTotal:bubbleTotal, mergeTotal:mergeTotal},
+    q:"On a reversed list of 32 values, which method does fewer counted operations in this lab, and about how many?",
+    options:so.options, answer:so.answer,
+    why:"Bubble does " + fmtInt(bubbleTotal) + " operations (every pair swaps). Merge does " +
+      fmtInt(mergeTotal) + ". Shape plus growth rate decides the winner."});
+
+  return qs;
+}
+// CORE-END
+
+/* ---------- page wiring (DOM below this line) ---------- */
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+var race = null;        /* prepareRace result */
+var raceState = [];     /* per racer: {step, arr, hot} */
+var playing = false, timer = null;
+var currentData = null, currentLabel = "";
+
+function selectedRacers(){
+  return ALGORITHMS.filter(function(a){ return el("racer-"+a.id).checked; })
+                   .map(function(a){ return a.id; });
+}
+function stopPlaying(){
+  playing = false;
+  if(timer !== null){ clearInterval(timer); timer = null; }
+  el("btn-play").textContent = "▶ Play";
+}
+function buildRace(data, label){
+  stopPlaying();
+  currentData = data.slice(); currentLabel = label;
+  var ids = selectedRacers();
+  if(ids.length < 2 || ids.length > 4){
+    race = null;
+    el("race-message").innerHTML = "<div class='warn'>Choose <b>2 to 4 racers</b> — you have " +
+      ids.length + " ticked. Tick or untick a method and the race rebuilds.</div>";
+    el("race-grid").innerHTML = "";
+    renderCounts(data, label);
+    return;
+  }
+  el("race-message").innerHTML = "";
+  race = prepareRace(data, ids);
+  raceState = race.racers.map(function(r){
+    return {step:0, arr:data.slice(), hot:-1, hot2:-1};
+  });
+  renderRace();
+  renderCounts(data, label);
+}
+function rebuildFromControls(){
+  var shape = el("in-shape").value, n = Number(el("in-n").value);
+  var seed = Math.floor(Number(el("in-seed").value)) || 0;
+  el("shape-note").textContent = shapeById(shape) ? shapeById(shape).note : "";
+  buildRace(makeArray(shape, n, seed),
+    shapeById(shape).label + ", n = " + n + ", seed " + seed);
+}
+function racerCountsAt(r, step){
+  if(step <= 0) return {comparisons:0, swaps:0, writes:0};
+  var s = r.steps[Math.min(step, r.steps.length) - 1];
+  return s ? {comparisons:s.comparisons, swaps:s.swaps, writes:s.writes}
+           : {comparisons:r.comparisons, swaps:r.swaps, writes:r.writes};
+}
+function renderRace(){
+  if(!race) return;
+  var min = Math.min.apply(null, currentData), max = Math.max.apply(null, currentData);
+  var span = (max - min) || 1;
+  var html = "";
+  race.racers.forEach(function(r, idx){
+    var st = raceState[idx];
+    var finished = !r.ok || st.step >= r.steps.length;
+    var c = racerCountsAt(r, st.step);
+    var total = c.comparisons + c.swaps + c.writes;
+    html += "<div class='racer'><h3><span class='swatch' style='background:" + r.color + "'></span>" +
+      esc(r.name) + (finished && r.ok ? " <span class='done'>✓ sorted</span>" : "") + "</h3>";
+    if(!r.ok){
+      html += "<div class='counts'>" + esc(r.error) + "</div>";
+    } else {
+      html += "<div class='counts'>comparisons <b>" + fmtInt(c.comparisons) + "</b> · swaps <b>" +
+        fmtInt(c.swaps) + "</b> · writes <b>" + fmtInt(c.writes) + "</b><br>total operations <b>" +
+        fmtInt(total) + "</b> of " + fmtInt(r.total) + "</div>";
+    }
+    html += "<div class='bars'>";
+    st.arr.forEach(function(v, i){
+      var h = 6 + 94 * ((v - min) / span);
+      html += "<div class='bar" + (i===st.hot || i===st.hot2 ? " hot" : "") +
+        "' style='height:" + h.toFixed(1) + "%;background:" + r.color + "' title='" + v + "'></div>";
+    });
+    html += "</div></div>";
+  });
+  el("race-grid").innerHTML = html;
+  var allDone = race.racers.every(function(r, idx){
+    return !r.ok || raceState[idx].step >= r.steps.length;
+  });
+  if(allDone && race.winners.length){
+    var names = race.winners.map(function(id){ return algoById(id).name; }).join(" and ");
+    el("race-message").innerHTML = "<div class='good'><b>Winner by counted operations: " +
+      esc(names) + "</b> — " + fmtInt(race.bestTotal) + " total operations on " +
+      esc(currentLabel) + ". Counted work, not seconds: real speed also depends on cache, " +
+      "language and data.</div>";
+  }
+}
+function advanceRace(stepsPerRacer){
+  if(!race) return true;
+  var allDone = true;
+  race.racers.forEach(function(r, idx){
+    if(!r.ok) return;
+    var st = raceState[idx];
+    for(var s=0; s<stepsPerRacer && st.step < r.steps.length; s++){
+      var ev = r.steps[st.step++];
+      st.hot = ev.i; st.hot2 = ev.j;
+      if(ev.kind === "swap"){
+        var t = st.arr[ev.i]; st.arr[ev.i] = st.arr[ev.j]; st.arr[ev.j] = t;
+      } else if(ev.kind === "write"){
+        st.arr[ev.i] = ev.value;
+      }
+    }
+    if(st.step < r.steps.length) allDone = false;
+  });
+  renderRace();
+  return allDone;
+}
+function renderCounts(data, label){
+  var rows = ALGORITHMS.map(function(algo){
+    var r = runAlgorithm(algo.id, data);
+    return {algo:algo, r:r};
+  });
+  var best = null;
+  rows.forEach(function(x){ if(x.r.ok && (best===null || x.r.total < best)) best = x.r.total; });
+  var html = "<p class='big'>All eight methods on the same data</p><p class='plain'>" +
+    esc(label) + ". Winner by counted operations is marked ★. Counting sort, when it can run, " +
+    "usually wins on operations — remember it pays with memory and only accepts whole numbers " +
+    "in a small range.</p><div class='scroll'><table><tr><th>Method</th>" +
+    "<th class='num'>Comparisons</th><th class='num'>Swaps</th><th class='num'>Writes</th>" +
+    "<th class='num'>Total operations</th></tr>";
+  rows.forEach(function(x){
+    html += "<tr><td><span class='swatch' style='background:" + x.algo.color + "'></span>" +
+      esc(x.algo.name) + (x.r.ok && x.r.total === best ? " ★" : "") + "</td>";
+    if(x.r.ok){
+      html += "<td class='num'>" + fmtInt(x.r.comparisons) + "</td><td class='num'>" +
+        fmtInt(x.r.swaps) + "</td><td class='num'>" + fmtInt(x.r.writes) +
+        "</td><td class='num'><b>" + fmtInt(x.r.total) + "</b></td>";
+    } else {
+      html += "<td colspan='4'>" + esc(x.r.error) + "</td>";
+    }
+    html += "</tr>";
+  });
+  html += "</table></div>";
+  el("count-answer").innerHTML = html;
+}
+
+function renderGrowth(){
+  var shape = el("growth-shape").value;
+  var seed = Math.floor(Number(el("growth-seed").value)) || 0;
+  var logScale = el("growth-log").value === "log";
+  var rows = growthTable(shape, seed);
+  var html = "<p class='big'>Operations vs list size — " + esc(shapeById(shape).label) +
+    ", seed " + seed + "</p><p class='plain'>Total operations (comparisons + swaps + writes). " +
+    "Compare each column with the two rulers: n·log<sub>2</sub>(n) and n².</p>" +
+    "<div class='scroll'><table><tr><th class='num'>n</th><th class='num'>n·log₂(n)</th>" +
+    "<th class='num'>n²</th>";
+  ALGORITHMS.forEach(function(a){ html += "<th class='num'>" + esc(a.name.replace(" sort","")) + "</th>"; });
+  html += "</tr>";
+  rows.forEach(function(row){
+    html += "<tr><td class='num'><b>" + fmtInt(row.n) + "</b></td><td class='num'>" +
+      fmtInt(row.nLogN) + "</td><td class='num'>" + fmtInt(row.n2) + "</td>";
+    ALGORITHMS.forEach(function(a){
+      var r = row.results[a.id];
+      html += "<td class='num'>" + (r.ok ? fmtInt(r.total) : "cannot run") + "</td>";
+    });
+    html += "</tr>";
+  });
+  html += "</table></div>";
+
+  /* hand-drawn SVG chart: x = size (evenly spaced), y = operations */
+  var W = 960, H = 420, L = 78, R = 18, T = 18, B = 46;
+  var maxY = 0;
+  rows.forEach(function(row){
+    maxY = Math.max(maxY, row.n2);
+    ALGORITHMS.forEach(function(a){
+      var r = row.results[a.id];
+      if(r.ok) maxY = Math.max(maxY, r.total);
+    });
+  });
+  function yPos(v){
+    var t = logScale ? Math.log10(Math.max(v,1)) / Math.log10(maxY)
+                     : v / maxY;
+    return T + (H - T - B) * (1 - t);
+  }
+  function xPos(i){ return L + (W - L - R) * (rows.length === 1 ? 0 : i/(rows.length-1)); }
+  var svg = "<svg viewBox='0 0 " + W + " " + H + "' role='img' " +
+    "aria-label='Chart of operations against list size'>";
+  var gridVals = logScale ? [10,100,1000,10000,100000,1000000,10000000] : [0, maxY/2, maxY];
+  gridVals.forEach(function(v){
+    if(v > maxY && logScale) return;
+    var y = yPos(v);
+    svg += "<line x1='" + L + "' y1='" + y + "' x2='" + (W-R) + "' y2='" + y +
+      "' stroke='#2a2f37' stroke-width='1'/><text x='" + (L-8) + "' y='" + (y+4) +
+      "' fill='#a7b0bc' font-size='12' text-anchor='end'>" + fmtInt(v) + "</text>";
+  });
+  rows.forEach(function(row, i){
+    svg += "<text x='" + xPos(i) + "' y='" + (H-B+22) +
+      "' fill='#a7b0bc' font-size='13' text-anchor='middle'>n=" + fmtInt(row.n) + "</text>";
+  });
+  function line(values, color, dash, width){
+    var pts = values.map(function(v, i){ return xPos(i).toFixed(1) + "," + yPos(v).toFixed(1); }).join(" ");
+    return "<polyline fill='none' stroke='" + color + "' stroke-width='" + width + "'" +
+      (dash ? " stroke-dasharray='6 5'" : "") + " points='" + pts + "'/>";
+  }
+  svg += line(rows.map(function(r){ return r.n2; }), "#6b7684", true, 2);
+  svg += line(rows.map(function(r){ return r.nLogN; }), "#a7b0bc", true, 2);
+  ALGORITHMS.forEach(function(a){
+    var vals = rows.map(function(row){
+      var r = row.results[a.id];
+      return r.ok ? r.total : null;
+    });
+    if(vals.indexOf(null) >= 0) return;
+    svg += line(vals, a.color, false, 2.5);
+  });
+  svg += "</svg>";
+  var legend = "<p class='plain'>";
+  ALGORITHMS.forEach(function(a){
+    legend += "<span class='swatch' style='background:" + a.color + "'></span>" + esc(a.name) + " &nbsp; ";
+  });
+  legend += "<br>Dashed grey: n² (top ruler) and n·log₂(n). " +
+    (logScale ? "Log scale: each grid step is ×10, so slow and fast methods fit in one picture."
+              : "Linear scale: the n² methods shoot off the top — that is the explosion.") + "</p>";
+  el("growth-answer").innerHTML = html + svg + legend;
+}
+
+function renderAlgorithms(){
+  var html = "<div class='scroll'><table><tr><th>Method</th><th>Best</th><th>Average</th>" +
+    "<th>Worst</th><th>Extra memory</th><th>Stable?</th></tr>";
+  ALGORITHMS.forEach(function(a){
+    html += "<tr><td><span class='swatch' style='background:" + a.color + "'></span><b>" +
+      esc(a.name) + "</b></td><td>" + esc(a.best) + "</td><td>" + esc(a.average) +
+      "</td><td>" + esc(a.worst) + "</td><td>" + esc(a.memory) + "</td><td>" +
+      (a.stable ? "Yes" : "No") + "</td></tr>";
+  });
+  html += "</table></div>";
+  ALGORITHMS.forEach(function(a){
+    html += "<h3><span class='swatch' style='background:" + a.color + "'></span>" + esc(a.name) +
+      "</h3><p class='plain'><b>How it works:</b> " + esc(a.how) + "<br><b>When it wins:</b> " +
+      esc(a.wins) + "<br><b>When it loses:</b> " + esc(a.loses) + "</p>";
+  });
+  el("algo-answer").innerHTML = html;
+}
+
+function renderLowerBound(){
+  var n = Number(el("lb-n").value), lb = lowerBound(n);
+  el("lb-answer").innerHTML = "<p class='big'>n = " + n + ": " + fmtInt(lb.orders) +
+    " possible orders, so at least " + fmtInt(lb.minComparisons) + " comparisons</p>" +
+    "<p class='plain'>Picture a decision tree: each comparison is a fork with two branches. " +
+    "To have a different leaf for each of the " + fmtInt(lb.orders) + " orders, the tree needs " +
+    "at least " + fmtInt(lb.minComparisons) + " forks on some path, because 2<sup>" +
+    (lb.minComparisons-1) + "</sup> = " + fmtInt(Math.pow(2, lb.minComparisons-1)) + " is too few " +
+    "leaves and 2<sup>" + lb.minComparisons + "</sup> = " + fmtInt(Math.pow(2, lb.minComparisons)) +
+    " is enough. Merge, quick and heap live near this floor. Counting sort steps around it by " +
+    "never comparing — it uses the values as addresses and pays with memory instead.</p>";
+}
+
+function renderLearn(){
+  el("learn-grid").innerHTML = LEARN_CARDS.map(function(c){
+    return "<div class='learn-card'><h3>" + esc(c[0]) + "</h3><p>" + esc(c[1]) + "</p></div>";
+  }).join("");
+}
+
+var quiz = makeQuiz(20261230), quizAnswered = {}, quizRight = 0;
+function renderQuiz(){
+  el("quiz-score").innerHTML = "<p class='plain'><b>Score: " + quizRight + " / " + quiz.length +
+    "</b> (" + Object.keys(quizAnswered).length + " answered)</p>";
+  el("quiz-box").innerHTML = quiz.map(function(q, qi){
+    var opts = q.options.map(function(o, oi){
+      return "<button type='button' data-q='" + qi + "' data-o='" + oi + "'>" + esc(o) + "</button>";
+    }).join("");
+    return "<div class='quiz-q'><p>" + (qi+1) + ". " + esc(q.q) + "</p>" +
+      "<div class='quiz-opts'>" + opts + "</div><div class='why' id='quiz-why-" + qi + "'></div></div>";
+  }).join("");
+  var buttons = document.querySelectorAll("#quiz-box button");
+  for(var i=0;i<buttons.length;i++){
+    buttons[i].addEventListener("click", function(ev){
+      var qi = Number(ev.target.dataset.q), oi = Number(ev.target.dataset.o);
+      if(quizAnswered[qi]) return;
+      quizAnswered[qi] = true;
+      var right = oi === quiz[qi].answer;
+      if(right) quizRight++;
+      ev.target.className = right ? "right" : "wrong";
+      el("quiz-why-" + qi).innerHTML = (right ? "<b>Right.</b> " : "<b>Not quite.</b> ") +
+        esc(quiz[qi].why);
+      el("quiz-score").innerHTML = "<p class='plain'><b>Score: " + quizRight + " / " + quiz.length +
+        "</b> (" + Object.keys(quizAnswered).length + " answered)</p>";
+    });
+  }
+}
+
+["in-shape","in-n","in-seed"].forEach(function(id){
+  el(id).addEventListener("change", rebuildFromControls);
+  el(id).addEventListener("input", rebuildFromControls);
+});
+ALGORITHMS.forEach(function(a){
+  el("racer-"+a.id).addEventListener("change", function(){
+    if(currentData) buildRace(currentData, currentLabel);
+  });
+});
+el("btn-play").addEventListener("click", function(){
+  if(!race) return;
+  if(playing){ stopPlaying(); return; }
+  var allDone = race.racers.every(function(r, idx){
+    return !r.ok || raceState[idx].step >= r.steps.length;
+  });
+  if(allDone) buildRace(currentData, currentLabel); /* replay from the start */
+  playing = true;
+  el("btn-play").textContent = "⏸ Pause";
+  timer = setInterval(function(){
+    if(advanceRace(Number(el("in-speed").value))) stopPlaying();
+  }, 50);
+});
+el("btn-step").addEventListener("click", function(){ stopPlaying(); advanceRace(1); });
+el("btn-restart").addEventListener("click", function(){
+  if(currentData) buildRace(currentData, currentLabel);
+});
+el("btn-newdata").addEventListener("click", function(){
+  el("in-seed").value = String((Math.floor(Number(el("in-seed").value)) || 0) + 1);
+  rebuildFromControls();
+});
+el("btn-custom").addEventListener("click", function(){
+  var parsed = parseCustom(el("in-custom").value);
+  if(!parsed.ok){
+    el("custom-message").innerHTML = "<div class='warn'>" + esc(parsed.error) + "</div>";
+    return;
+  }
+  el("custom-message").innerHTML = "<div class='good'>Racing your " + parsed.values.length +
+    " numbers. Press play above.</div>";
+  buildRace(parsed.values, "your numbers (" + parsed.values.length + " values)");
+});
+el("btn-growth").addEventListener("click", renderGrowth);
+el("growth-log").addEventListener("change", function(){
+  if(el("growth-answer").innerHTML.indexOf("<table") >= 0) renderGrowth();
+});
+el("lb-n").addEventListener("change", renderLowerBound);
+
+rebuildFromControls();
+renderAlgorithms();
+renderLowerBound();
+renderLearn();
+renderQuiz();
+</script>
+</body>
+</html>
